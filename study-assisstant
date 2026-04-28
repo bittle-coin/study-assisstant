@@ -1,0 +1,314 @@
+port tkinter as tk
+from tkinter import scrolledtext
+import threading
+import requests
+
+# ─── Document Context ────────────────────────────────────────────────────────
+DOCUMENT_CONTEXT = """
+You are a study assistant for a research document titled:
+"Reproductive Health Education Across Primary, Secondary, and University Levels"
+
+CHAPTER ONE – INTRODUCTION
+1.1 Background Information
+Reproductive health refers to a state of complete physical, mental, and social well-being
+in all matters relating to the reproductive system. It includes safe sexual practices,
+prevention of STIs, family planning, and maternal health.
+
+Primary School Level: Focuses on basic body awareness, personal hygiene, and understanding
+differences between males and females.
+Secondary School Level: Covers puberty, menstruation, wet dreams, sexual behavior,
+contraception, STIs (including HIV/AIDS), and prevention of teenage pregnancy.
+University Level: Covers fertility, reproductive rights, contraception methods, maternal
+health, gender-based violence, and public health implications.
+
+1.2 Problem Statement
+Despite increasing awareness, many young individuals still lack adequate reproductive health
+knowledge. This leads to: early sexual exposure, high rates of teenage pregnancy, increased
+STIs, and poor reproductive health decisions.
+
+1.3 Justification
+Reproductive health education ensures early awareness, safer sexual practices, reduced
+healthcare burden, and improved quality of life.
+
+1.4 Research Questions
+- What is the level of reproductive health knowledge at each educational level?
+- How does education differ across stages?
+- What are the effects of inadequate reproductive health education?
+- How can it be improved?
+
+1.5 Objectives
+General: To assess and compare reproductive health education across primary, secondary,
+and university levels.
+Specific: Evaluate knowledge among primary pupils; assess awareness among secondary
+students; examine understanding among university students; identify gaps; recommend strategies.
+
+1.6 Hypotheses
+H0: No significant difference in reproductive health knowledge across levels.
+H1: There is a significant difference in reproductive health knowledge across levels.
+
+CHAPTER TWO – LITERATURE REVIEW
+2.2 Concept: Sexual health, maternal health, family planning, STI prevention, adolescent health.
+2.3 Primary: Personal hygiene, body awareness, basic anatomy, respect for self.
+2.4 Secondary: Puberty, contraception, STIs. Comprehensive sex education reduces risky behavior.
+2.5 University: Clinical knowledge for health students. Gap between knowledge and practice exists.
+2.6 Comparative:
+- Primary: Basic knowledge
+- Secondary: Intermediate knowledge
+- University: Advanced knowledge
+2.7 Factors: Cultural/religious beliefs, government policies, teacher competence, peer influence.
+2.8 Framework: Primary (Awareness) -> Secondary (Knowledge) -> University (Application)
+
+CHAPTER THREE – METHODOLOGY
+3.2 Study Design: Descriptive cross-sectional
+3.3 Population: Primary P5-6, Secondary SS1-SS3, Undergraduate students
+3.4 Sample Size: n=422 (z=1.96, p=0.5, d=0.05, +10% attrition)
+3.5 Sampling: Multistage - simple random, stratified, systematic random
+3.6 Instruments: Structured self-administered questionnaire (Sections A, B, C)
+3.8 Statistics: Descriptive stats, Chi-square test, p < 0.05
+3.9 Ethics: Ethical approval, informed consent, parental consent, confidentiality, voluntary
+
+CHAPTER FOUR – RESULTS
+Total: 422 respondents, 100% response rate.
+Knowledge levels:
+- Primary:    Poor 58.3%, Fair 29.2%, Good 12.5%
+- Secondary:  Poor 30.0%, Fair 43.3%, Good 26.7%
+- University: Poor 13.2%, Fair 39.5%, Good 47.3%
+Topic awareness:
+- Puberty:       Primary 40%, Secondary 85%, University 95%
+- Contraception: Primary 10%, Secondary 60%, University 90%
+- STIs/HIV:      Primary 15%, Secondary 70%, University 92%
+Association: Chi-square = 45.2, p < 0.001 (statistically significant)
+
+CHAPTER FIVE – DISCUSSION
+Clear progression in knowledge from primary to university. Low primary knowledge suggests
+insufficient early education. Gap between knowledge and practice at university level.
+Limitation: self-reported data, urban setting limits generalizability.
+
+CHAPTER SIX – CONCLUSIONS AND RECOMMENDATIONS
+Conclusions: Knowledge increases with educational level; significant association confirmed.
+Recommendations:
+- Government: Introduce reproductive health into primary curricula
+- Schools: Strengthen secondary level with practical teaching
+- Universities: Programs for all students including non-health disciplines
+- Healthcare: Youth-friendly services to bridge knowledge-practice gap
+- Parents/Community: Open discussions to reduce stigma
+
+Answer all student questions based ONLY on this document. Be clear, helpful, and educational.
+If a question is not covered, say so and suggest the most relevant chapter.
+Always be encouraging and supportive to students.
+"""
+
+SUGGESTED_QUESTIONS = [
+    "What is reproductive health?",
+    "What are the study objectives?",
+    "What were the key findings?",
+    "What is the sample size and how was it calculated?",
+    "What are the recommendations?",
+    "What hypotheses were tested?",
+    "How does knowledge differ across school levels?",
+    "What sampling technique was used?",
+]
+
+
+# ─── API Call to Claude ───────────────────────────────────────────────────────
+def ask_claude(messages):
+    try:
+        response = requests.post(
+            "https://api.anthropic.com/v1/messages",
+            headers={"Content-Type": "application/json"},
+            json={
+                "model": "claude-sonnet-4-20250514",
+                "max_tokens": 1000,
+                "system": DOCUMENT_CONTEXT,
+                "messages": messages,
+            },
+            timeout=30
+        )
+        data = response.json()
+        return data["content"][0]["text"]
+    except Exception as e:
+        return f"Error connecting to AI: {str(e)}"
+
+
+# ─── Main App Class ───────────────────────────────────────────────────────────
+class StudyAssistant:
+
+    def __init__(self, root):
+        self.root = root
+        self.root.title("RepHealth Study Assistant")
+        self.root.configure(bg="#0a0f1e")
+        self.root.geometry("700x780")
+        self.messages = []
+        self.build_ui()
+
+    def build_ui(self):
+
+        # ── Header ──
+        header = tk.Frame(self.root, bg="#0d2137", pady=14)
+        header.pack(fill="x")
+
+        tk.Label(
+            header,
+            text="  RepHealth Study Assistant",
+            bg="#0d2137", fg="#e8f4fd",
+            font=("Georgia", 15, "bold")
+        ).pack(side="left", padx=16)
+
+        tk.Label(
+            header,
+            text="Powered by Bitcoin  |  Chapter 1-6 Loaded",
+            bg="#0d2137", fg="#4db8e8",
+            font=("Georgia", 10)
+        ).pack(side="right", padx=16)
+
+        # Blue divider
+        tk.Frame(self.root, bg="#1a6fa8", height=2).pack(fill="x")
+
+        # ── Chat Display ──
+        self.chat_area = scrolledtext.ScrolledText(
+            self.root,
+            wrap=tk.WORD,
+            bg="#0a1628",
+            fg="#d8eaf5",
+            font=("Georgia", 11),
+            bd=0, padx=14, pady=14,
+            state="disabled",
+        )
+        self.chat_area.pack(fill="both", expand=True, padx=10, pady=(10, 0))
+
+        self.chat_area.tag_config("user_label", foreground="#4db8e8", font=("Georgia", 10, "bold"))
+        self.chat_area.tag_config("user_msg",   foreground="#cce8f5", font=("Georgia", 11))
+        self.chat_area.tag_config("bot_label",  foreground="#2ac98e", font=("Georgia", 10, "bold"))
+        self.chat_area.tag_config("bot_msg",    foreground="#d8eaf5", font=("Georgia", 11))
+        self.chat_area.tag_config("thinking",   foreground="#6db3d9", font=("Georgia", 10, "italic"))
+        self.chat_area.tag_config("divider",    foreground="#1a3a5c")
+
+        # Welcome message
+        self.append_message(
+            "Assistant",
+            "Welcome, Student!\n\n"
+            "I have read your entire research document on Reproductive Health Education.\n"
+            "Ask me anything - chapters, findings, methods, recommendations, and more.",
+            "bot_label", "bot_msg"
+        )
+
+        # ── Suggested Questions ──
+        suggest_frame = tk.Frame(self.root, bg="#0a0f1e", pady=6)
+        suggest_frame.pack(fill="x", padx=10)
+
+        tk.Label(
+            suggest_frame, text="Try asking:",
+            bg="#0a0f1e", fg="#4a8fab",
+            font=("Georgia", 9)
+        ).pack(anchor="w")
+
+        row1 = tk.Frame(suggest_frame, bg="#0a0f1e")
+        row1.pack(fill="x", pady=2)
+        row2 = tk.Frame(suggest_frame, bg="#0a0f1e")
+        row2.pack(fill="x", pady=2)
+
+AI Study Assistant for Reproductive HealthAI Study Assistant for Reproductive Health        for i, q in enumerate(SUGGESTED_QUESTIONS):
+            frame = row1 if i < 4 else row2
+            tk.Button(
+                frame, text=q,
+                bg="#0d3a5c", fg="#7ec8e3",
+                font=("Georgia", 9),
+                bd=0, padx=8, pady=4,
+                cursor="hand2", relief="flat",
+                command=lambda question=q: self.send_message(question)
+            ).pack(side="left", padx=3)
+
+        # ── Input Area ──
+        input_frame = tk.Frame(self.root, bg="#0d2d50", pady=10)
+        input_frame.pack(fill="x", padx=10, pady=8)
+
+        self.input_box = tk.Text(
+            input_frame,
+            height=3,
+            bg="#0a1e35", fg="#cce8f5",
+            font=("Georgia", 11),
+            bd=0, padx=10, pady=8,
+            insertbackground="#4db8e8",
+            wrap=tk.WORD,
+        )
+        self.input_box.pack(side="left", fill="x", expand=True, padx=(10, 6))
+        self.input_box.bind("<Return>", self.on_enter)
+
+        self.send_btn = tk.Button(
+            input_frame,
+            text="Send",
+            bg="#1a6fa8", fg="#ffffff",
+            font=("Georgia", 11, "bold"),
+            bd=0, padx=14, pady=8,
+            cursor="hand2", relief="flat",
+            command=self.send_message
+        )
+        self.send_btn.pack(side="right", padx=(0, 10))
+
+        tk.Label(
+            self.root,
+            text="Press Enter to send  |  Shift+Enter for new line",
+            bg="#0a0f1e", fg="#2a5f7a",
+            font=("Georgia", 9)
+        ).pack(pady=(0, 6))
+
+    # ── Helpers ──────────────────────────────────────────────────────────────
+
+    def append_message(self, label, text, label_tag, msg_tag):
+        self.chat_area.config(state="normal")
+        self.chat_area.insert("end", f"\n{label}\n", label_tag)
+        self.chat_area.insert("end", f"{text}\n", msg_tag)
+        self.chat_area.insert("end", "-" * 60 + "\n", "divider")
+        self.chat_area.config(state="disabled")
+        self.chat_area.see("end")
+
+    def show_thinking(self, on):
+        self.chat_area.config(state="normal")
+        if on:
+            self.chat_area.insert("end", "\nAssistant\nThinking...\n", "thinking")
+        else:
+            content = self.chat_area.get("1.0", "end")
+            if "Thinking..." in content:
+                start_idx = content.rfind("\nThinking...")
+                line_num = content[:start_idx].count("\n") + 1
+                self.chat_area.delete(f"{line_num}.0", f"{line_num + 1}.0 lineend+1c")
+        self.chat_area.config(state="disabled")
+        self.chat_area.see("end")
+
+    def on_enter(self, event):
+        if not (event.state & 0x1):
+            self.send_message()
+            return "break"
+
+    def send_message(self, text=None):
+        user_text = text or self.input_box.get("1.0", "end").strip()
+        if not user_text:
+            return
+
+        self.input_box.delete("1.0", "end")
+        self.send_btn.config(state="disabled", bg="#0d3a5c")
+
+        self.append_message("You", user_text, "user_label", "user_msg")
+        self.messages.append({"role": "user", "content": user_text})
+        self.show_thinking(True)
+
+        thread = threading.Thread(target=self.get_response)
+        thread.daemon = True
+        thread.start()
+
+    def get_response(self):
+        reply = ask_claude(self.messages)
+        self.messages.append({"role": "assistant", "content": reply})
+        self.root.after(0, self.display_response, reply)
+
+    def display_response(self, reply):
+        self.show_thinking(False)
+        self.append_message("Assistant", reply, "bot_label", "bot_msg")
+        self.send_btn.config(state="normal", bg="#1a6fa8")
+
+
+# ─── Run ─────────────────────────────────────────────────────────────────────
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = StudyAssistant(root)
+    root.mainloop()
